@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-header">
+      <div class="auth-ornament">◆ — ◆ — ◆</div>
+      <div class="auth-logo">⚡</div>
+      <h1 class="auth-title">TaskFlow</h1>
+      <p class="auth-sub">Create your account</p>
+      <div class="auth-ornament">◆ — ◆ — ◆</div>
+    </div>
+
+    <div class="auth-body">
+      <div id="error-msg" class="error-banner hidden"></div>
+
+      <div class="field-group">
+        <label class="field-label">Username</label>
+        <input id="username" type="text" class="field-input" placeholder="Choose a username"/>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Email</label>
+        <input id="email" type="email" class="field-input" placeholder="Enter your email"/>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Password</label>
+        <input id="password" type="password" class="field-input" placeholder="Choose a password"/>
+      </div>
+      <button id="reg-btn" class="btn-primary" onclick="doRegister()">
+        <span class="btn-icon">🪔</span> Create Account
+      </button>
+      <p class="auth-switch">Have an account? <a href="/login" class="link-gold">Login here</a></p>
+    </div>
+  </div>
+</div>
+
+<script>
+async function doRegister() {
+  const btn      = document.getElementById('reg-btn');
+  const errEl    = document.getElementById('error-msg');
+  const username = document.getElementById('username').value.trim();
+  const email    = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+
+  errEl.classList.add('hidden');
+  if (!username || !email || !password) { showErr('All fields are required'); return; }
+
+  btn.disabled = true; btn.textContent = 'Creating...';
+
+  const res  = await fetch('/register', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({username, email, password})
+  });
+  const data = await res.json();
+
+  if (data.success) { window.location.href = data.redirect; }
+  else { showErr(data.error || 'Registration failed'); btn.disabled = false; btn.innerHTML = '<span class="btn-icon">🪔</span> Create Account'; }
+
+  function showErr(msg) { errEl.textContent = msg; errEl.classList.remove('hidden'); }
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Enter') doRegister(); });
+</script>
+{% endblock %}

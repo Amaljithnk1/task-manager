@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TaskFlow — {% block title %}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Raleway:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% if session.get('user_id') %}
+  <nav class="navbar">
+    <div class="nav-inner">
+      <div class="nav-logo">
+        <span class="logo-bolt">⚡</span>
+        <span class="logo-text">TaskFlow</span>
+      </div>
+      <div class="nav-links">
+        <a href="/dashboard"     class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="/analytics-page" class="nav-link {% if request.path == '/analytics-page' %}active{% endif %}">Analytics</a>
+        <a href="/logout"        class="nav-link logout">Logout</a>
+      </div>
+    </div>
+  </nav>
+  {% endif %}
+
+  <!-- WebSocket toast notification -->
+  <div id="ws-toast" class="ws-toast hidden"></div>
+
+  <main class="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

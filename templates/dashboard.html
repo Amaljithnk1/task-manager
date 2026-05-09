@@ -1,0 +1,245 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-inner">
+    <div>
+      <h2 class="page-title">⚡ Dashboard</h2>
+      <p class="page-subtitle">Welcome back, <span class="gold">{{ username }}</span></p>
+    </div>
+    <button class="btn-primary" onclick="openModal()">
+      <span>🪔</span> Add Task
+    </button>
+  </div>
+</div>
+
+<!-- Stats row -->
+<div class="stats-row" id="stats-row">
+  <div class="stat-card"><div class="stat-num" id="s-total">—</div><div class="stat-lbl">Total Tasks</div></div>
+  <div class="stat-card"><div class="stat-num green" id="s-done">—</div><div class="stat-lbl">Completed</div></div>
+  <div class="stat-card"><div class="stat-num red" id="s-pend">—</div><div class="stat-lbl">Pending</div></div>
+  <div class="stat-card"><div class="stat-num amber" id="s-pct">—</div><div class="stat-lbl">Complete %</div></div>
+</div>
+
+<!-- Progress bar -->
+<div class="progress-section">
+  <div class="progress-labels">
+    <span>Overall Progress</span>
+    <span id="progress-label">0%</span>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+</div>
+
+<!-- Filter bar -->
+<div class="filter-bar">
+  <div class="ornament-small">◆</div>
+  <span class="filter-label">Filter:</span>
+  <button class="filter-btn active" onclick="filterTasks('all', this)">All</button>
+  <button class="filter-btn" onclick="filterTasks('pending', this)">🌺 Pending</button>
+  <button class="filter-btn" onclick="filterTasks('in_progress', this)">⚡ In Progress</button>
+  <button class="filter-btn" onclick="filterTasks('completed', this)">✓ Done</button>
+</div>
+
+<!-- Task list -->
+<div id="task-list" class="task-list">
+  <div class="loading-state">Loading tasks...</div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="task-modal" class="modal-overlay hidden" onclick="closeModalOutside(event)">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="auth-ornament">◆ — ◆ — ◆</div>
+      <h3 class="modal-title" id="modal-title">🪔 New Task</h3>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="task-id"/>
+      <div class="field-group">
+        <label class="field-label">Title</label>
+        <input id="task-title" type="text" class="field-input" placeholder="Task title"/>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Description</label>
+        <textarea id="task-desc" class="field-input field-textarea" placeholder="Describe the task..."></textarea>
+      </div>
+      <div class="field-row">
+        <div class="field-group half">
+          <label class="field-label">Priority</label>
+          <select id="task-priority" class="field-input field-select">
+            <option value="high">🔴 High</option>
+            <option value="medium" selected>🟡 Medium</option>
+            <option value="low">🟢 Low</option>
+          </select>
+        </div>
+        <div class="field-group half">
+          <label class="field-label">Status</label>
+          <select id="task-status" class="field-input field-select">
+            <option value="pending" selected>Pending</option>
+            <option value="in_progress">In Progress</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+      </div>
+      <div id="modal-error" class="error-banner hidden"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" id="save-btn" onclick="saveTask()">
+          <span>⚡</span> Save Task
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentFilter = 'all';
+
+// ── Load stats ─────────────────────────────────────────────────────────────────
+async function loadStats() {
+  const res  = await fetch('/api/analytics');
+  const data = await res.json();
+  animateNum('s-total', data.total);
+  animateNum('s-done',  data.completed);
+  animateNum('s-pend',  data.pending);
+  document.getElementById('s-pct').textContent  = data.completion_pct + '%';
+  document.getElementById('progress-label').textContent = data.completion_pct + '%';
+  document.getElementById('progress-fill').style.width  = data.completion_pct + '%';
+}
+
+function animateNum(id, target) {
+  const el = document.getElementById(id);
+  let n = 0;
+  const step = Math.max(1, Math.floor(target / 20));
+  const t = setInterval(() => {
+    n = Math.min(n + step, target);
+    el.textContent = n;
+    if (n >= target) clearInterval(t);
+  }, 40);
+}
+
+// ── Load tasks ─────────────────────────────────────────────────────────────────
+async function loadTasks(status = 'all') {
+  const url  = status === 'all' ? '/api/tasks' : `/api/tasks?status=${status}`;
+  const res  = await fetch(url);
+  const data = await res.json();
+  renderTasks(data.tasks || []);
+}
+
+function renderTasks(tasks) {
+  const el = document.getElementById('task-list');
+  if (!tasks.length) {
+    el.innerHTML = '<div class="empty-state"><span>🌺</span><p>No tasks found. Add one above!</p></div>';
+    return;
+  }
+  el.innerHTML = tasks.map((t, i) => `
+    <div class="task-item ${t.status === 'completed' ? 'done' : ''}" style="animation-delay:${i * 0.06}s">
+      <div class="task-num">${String(i + 1).padStart(2,'0')}</div>
+      <div class="task-body">
+        <div class="task-title">${escHtml(t.title)}</div>
+        <div class="task-desc">${escHtml(t.description || '—')}</div>
+        <div class="task-meta-row">
+          <span class="task-date">🕐 ${t.created_at}</span>
+        </div>
+      </div>
+      <div class="task-right">
+        <span class="badge b-${t.priority}">${t.priority.toUpperCase()}</span>
+        <span class="status-badge s-${t.status}">${formatStatus(t.status)}</span>
+        <div class="task-actions">
+          <button class="icon-btn edit"   onclick="editTask(${JSON.stringify(t).replace(/"/g,'&quot;')})">✏️</button>
+          <button class="icon-btn delete" onclick="deleteTask(${t.id}, '${escHtml(t.title)}')">🗑️</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function formatStatus(s) {
+  return s === 'in_progress' ? 'In Progress' : s.charAt(0).toUpperCase() + s.slice(1);
+}
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Filter ─────────────────────────────────────────────────────────────────────
+function filterTasks(status, btn) {
+  currentFilter = status;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadTasks(status);
+}
+
+// ── Modal ──────────────────────────────────────────────────────────────────────
+function openModal() {
+  document.getElementById('task-id').value       = '';
+  document.getElementById('task-title').value    = '';
+  document.getElementById('task-desc').value     = '';
+  document.getElementById('task-priority').value = 'medium';
+  document.getElementById('task-status').value   = 'pending';
+  document.getElementById('modal-title').textContent = '🪔 New Task';
+  document.getElementById('modal-error').classList.add('hidden');
+  document.getElementById('task-modal').classList.remove('hidden');
+}
+
+function editTask(t) {
+  document.getElementById('task-id').value       = t.id;
+  document.getElementById('task-title').value    = t.title;
+  document.getElementById('task-desc').value     = t.description || '';
+  document.getElementById('task-priority').value = t.priority;
+  document.getElementById('task-status').value   = t.status;
+  document.getElementById('modal-title').textContent = '⚡ Edit Task';
+  document.getElementById('modal-error').classList.add('hidden');
+  document.getElementById('task-modal').classList.remove('hidden');
+}
+
+function closeModal() { document.getElementById('task-modal').classList.add('hidden'); }
+function closeModalOutside(e) { if (e.target.id === 'task-modal') closeModal(); }
+
+// ── Save task ──────────────────────────────────────────────────────────────────
+async function saveTask() {
+  const id       = document.getElementById('task-id').value;
+  const title    = document.getElementById('task-title').value.trim();
+  const desc     = document.getElementById('task-desc').value.trim();
+  const priority = document.getElementById('task-priority').value;
+  const status   = document.getElementById('task-status').value;
+  const errEl    = document.getElementById('modal-error');
+  const btn      = document.getElementById('save-btn');
+
+  errEl.classList.add('hidden');
+  if (!title) { errEl.textContent = 'Title is required'; errEl.classList.remove('hidden'); return; }
+
+  btn.disabled = true; btn.textContent = 'Saving...';
+
+  const url    = id ? `/api/tasks/${id}` : '/api/tasks';
+  const method = id ? 'PUT' : 'POST';
+  const res    = await fetch(url, {
+    method,
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({title, description: desc, priority, status})
+  });
+  const data = await res.json();
+
+  btn.disabled = false; btn.innerHTML = '<span>⚡</span> Save Task';
+
+  if (data.task) {
+    closeModal();
+    loadTasks(currentFilter);
+    loadStats();
+  } else {
+    errEl.textContent = data.error || 'Failed to save task';
+    errEl.classList.remove('hidden');
+  }
+}
+
+// ── Delete task ────────────────────────────────────────────────────────────────
+async function deleteTask(id, title) {
+  if (!confirm(`Delete task "${title}"?`)) return;
+  const res = await fetch(`/api/tasks/${id}`, {method: 'DELETE'});
+  const data = await res.json();
+  if (data.success) { loadTasks(currentFilter); loadStats(); }
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────────
+loadTasks();
+loadStats();
+</script>
+{% endblock %}

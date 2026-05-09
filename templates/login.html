@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-header">
+      <div class="auth-ornament">◆ — ◆ — ◆</div>
+      <div class="auth-logo">⚡</div>
+      <h1 class="auth-title">TaskFlow</h1>
+      <p class="auth-sub">Task Management System</p>
+      <div class="auth-ornament">◆ — ◆ — ◆</div>
+    </div>
+
+    <div class="auth-body">
+      <div id="error-msg" class="error-banner hidden"></div>
+
+      <div class="field-group">
+        <label class="field-label">Username</label>
+        <input id="username" type="text" class="field-input" placeholder="Enter your username" autocomplete="username"/>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Password</label>
+        <input id="password" type="password" class="field-input" placeholder="Enter your password" autocomplete="current-password"/>
+      </div>
+      <button id="login-btn" class="btn-primary" onclick="doLogin()">
+        <span class="btn-icon">⚡</span> Enter System
+      </button>
+      <p class="auth-switch">No account? <a href="/register" class="link-gold">Register here</a></p>
+    </div>
+  </div>
+</div>
+
+<script>
+async function doLogin() {
+  const btn      = document.getElementById('login-btn');
+  const errEl    = document.getElementById('error-msg');
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+
+  errEl.classList.add('hidden');
+  if (!username || !password) { showErr('All fields are required'); return; }
+
+  btn.disabled = true; btn.textContent = 'Entering...';
+
+  const res  = await fetch('/login', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({username, password})
+  });
+  const data = await res.json();
+
+  if (data.success) { window.location.href = data.redirect; }
+  else { showErr(data.error || 'Login failed'); btn.disabled = false; btn.innerHTML = '<span class="btn-icon">⚡</span> Enter System'; }
+
+  function showErr(msg) { errEl.textContent = msg; errEl.classList.remove('hidden'); }
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+{% endblock %}
